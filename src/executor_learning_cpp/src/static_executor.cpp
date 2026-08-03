@@ -112,6 +112,7 @@ int main(int argc, char **argv)
     executor.add_node(dynamic);
     RCLCPP_INFO(node->get_logger(), "add_node(dynamic_node at runtime) completed.\n");
 
+    // 观察dynamic有没有add成功
     std::this_thread::sleep_for(3s);
     RCLCPP_INFO(node->get_logger(),
                 "Dynamic node timer fire count: %d "
