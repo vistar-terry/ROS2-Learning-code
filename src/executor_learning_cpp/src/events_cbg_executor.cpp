@@ -12,7 +12,9 @@
  */
 
 #include <rclcpp/rclcpp.hpp>
-#include <cm_executors/events_cbg_executor.hpp>  // EventsCBGExecutor 来自 cm_executors 包（cellumation），非 rclcpp 自带
+// 在 Lyrical(2026) 版本 之前，EventsCBGExecutor 来自 cm_executors 包，非 rclcpp 自带
+// 从 Lyrical(2026) 版本 开始，EventsCBGExecutor 已经集成到 rclcpp 中，直接使用 #include <rclcpp/rclcpp.hpp> 即可
+#include <cm_executors/events_cbg_executor.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <chrono>
 #include <atomic>

@@ -21,7 +21,7 @@ find_package(example_interfaces REQUIRED)
 find_package(cm_executors REQUIRED)
 
 # ============================================================
-# 11 个演示节点
+# 12 个演示节点
 # ============================================================
 
 # ① 单线程执行器基础 —— rclcpp::spin() 背后的原理
@@ -121,32 +121,16 @@ target_include_directories(events_cbg_executor PUBLIC
   $<INSTALL_INTERFACE:include>)
 target_compile_features(events_cbg_executor PUBLIC cxx_std_17)
 ament_target_dependencies(events_cbg_executor rclcpp std_msgs cm_executors)
-
-# 把兄弟包 cm_executors 的库目录写进二进制的 install RPATH。
-# colcon/ament 默认不会把兄弟包的 lib 目录写进 RPATH，导致不 source 工作区 setup.bash
-# 时运行报 "libcm_executors.so: cannot open shared object file"。
-# 这里直接取 cm_executors 已安装 .so 的真实路径，无论 merge / 非 merge 布局都能正确定位。
-set(_cm_executors_rpath "")
-if(TARGET cm_executors::cm_executors)
-  get_target_property(_cm_imp_loc cm_executors::cm_executors IMPORTED_LOCATION)
-  if(_cm_imp_loc)
-    get_filename_component(_cm_executors_rpath "${_cm_imp_loc}" DIRECTORY)
-  endif()
-endif()
-if(NOT _cm_executors_rpath)
-  # 按 colcon 非 merge 布局推导
-  set(_cm_executors_rpath "${CMAKE_INSTALL_PREFIX}/../cm_executors/lib")
-endif()
-get_target_property(_existing_rpath events_cbg_executor INSTALL_RPATH)
-if(_existing_rpath)
-  set_target_properties(events_cbg_executor PROPERTIES
-    INSTALL_RPATH "${_existing_rpath};${_cm_executors_rpath}")
-else()
-  set_target_properties(events_cbg_executor PROPERTIES
-    INSTALL_RPATH "${_cm_executors_rpath}")
-endif()
-
 install(TARGETS events_cbg_executor DESTINATION lib/${PROJECT_NAME})
+
+# ⑫ EventsCBGExecutor + MixedClock —— 事件驱动 + 回调组（CBG）执行器 + 混合时钟
+add_executable(events_cbg_executor_mixed_clock src/events_cbg_executor_mixed_clock.cpp)
+target_include_directories(events_cbg_executor_mixed_clock PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+target_compile_features(events_cbg_executor_mixed_clock PUBLIC cxx_std_17)
+ament_target_dependencies(events_cbg_executor_mixed_clock rclcpp std_msgs cm_executors)
+install(TARGETS events_cbg_executor_mixed_clock DESTINATION lib/${PROJECT_NAME})
 
 # 安装 launch 文件
 install(DIRECTORY launch/
