@@ -14,6 +14,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
@@ -113,8 +114,18 @@ target_include_directories(deadlock_demo PUBLIC
   $<INSTALL_INTERFACE:include>)
 target_link_libraries(deadlock_demo)
 ament_target_dependencies(deadlock_demo
-  rclcpp std_msgs example_interfaces)
+  rclcpp std_srvs std_msgs)
 target_compile_options(deadlock_demo PRIVATE -Wall -Wextra)
+
+# 死锁演示其他节点的服务
+add_executable(deadlock_demo_server src/deadlock_demo_server.cpp)
+target_include_directories(deadlock_demo_server PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+target_link_libraries(deadlock_demo_server)
+ament_target_dependencies(deadlock_demo_server
+  rclcpp std_srvs std_msgs)
+target_compile_options(deadlock_demo_server PRIVATE -Wall -Wextra)
 
 # 安装可执行文件
 install(TARGETS
@@ -126,6 +137,7 @@ install(TARGETS
   robot_sensor_fusion
   robot_nav_stack
   deadlock_demo
+  deadlock_demo_server
   DESTINATION lib/${PROJECT_NAME})
 
 # 安装launch文件

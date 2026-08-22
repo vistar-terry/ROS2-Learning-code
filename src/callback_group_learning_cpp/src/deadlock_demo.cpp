@@ -21,7 +21,7 @@
  */
 
 #include <rclcpp/rclcpp.hpp>
-#include <example_interfaces/srv/trigger.hpp>
+#include <std_srvs/srv/trigger.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <chrono>
 #include <thread>
@@ -45,54 +45,25 @@ class DeadlockNode : public rclcpp::Node
 public:
     DeadlockNode() : Node("deadlock_node")
     {
-        // ================================================================
-        // 错误设计：服务端和定时器在同一个 MutuallyExclusive 回调组
-        // 这会导致定时器回调中调用服务时产生死锁！
-        // ================================================================
-        // bad_group_ = this->create_callback_group(
-        //     rclcpp::CallbackGroupType::MutuallyExclusive);
-
-        // 服务端 —— 在 bad_group_ 中
-        srv_ = this->create_service<example_interfaces::srv::Trigger>(
-            "/deadlock_trigger",
-            std::bind(&DeadlockNode::service_callback, this,
-                      std::placeholders::_1, std::placeholders::_2),
+        client_ = this->create_client<std_srvs::srv::Trigger>(
+            "/cbg_deadlock_demo",
             rclcpp::ServicesQoS());
 
-        // 客户端 —— 用于调用服务
-        client_ = this->create_client<example_interfaces::srv::Trigger>(
-            "/deadlock_trigger",
-            rclcpp::ServicesQoS());
-
-        // Timer —— 也在 bad_group_ 中
         timer_ = this->create_wall_timer(
-            2s,
+            5s,
             std::bind(&DeadlockNode::timer_callback, this));
 
         RCLCPP_WARN(this->get_logger(), "================================================================");
-        RCLCPP_WARN(this->get_logger(), "死锁演示节点启动 (C++)");
-        RCLCPP_WARN(this->get_logger(), "  服务端和定时器在同一 MutuallyExclusive 回调组");
-        RCLCPP_WARN(this->get_logger(), "  定时器回调中调用自己的服务 → 会死锁！");
+        RCLCPP_WARN(this->get_logger(), "Deadlock Node Started");
+        RCLCPP_WARN(this->get_logger(), "  Client and Timer in Same Callback Group (MutuallyExclusive)");
+        RCLCPP_WARN(this->get_logger(), "  Timer callback calls Service → Deadlock occurs!");
+        RCLCPP_WARN(this->get_logger(), "  To Fix: Use Separate Callback Groups for Client and Timer");
         RCLCPP_WARN(this->get_logger(), "================================================================");
     }
 
 private:
     /**
-     * 服务回调 —— 需要 bad_group_ 的锁才能执行
-     */
-    void service_callback(
-        const std::shared_ptr<example_interfaces::srv::Trigger::Request> request,
-        std::shared_ptr<example_interfaces::srv::Trigger::Response> response)
-    {
-        (void)request;
-        RCLCPP_INFO(this->get_logger(), "[Service][thread %zu] Response, processing...", get_thread_id());
-        std::this_thread::sleep_for(500ms);
-        response->success = true;
-        response->message = "Service processed successfully";
-    }
-
-    /**
-     * 定时器回调 —— 持有 bad_group_ 的锁
+     * 定时器回调
      */
     void timer_callback()
     {
@@ -100,13 +71,13 @@ private:
 
         // ============================================================
         // 死锁发生点！
-        // 1. timer_callback 获取了 bad_group_ 的互斥锁
-        // 2. 调用服务需要服务回调执行
-        // 3. 服务回调也在 bad_group_ 中，需要获取同一个互斥锁
+        // 1. timer_callback 获取了回调组的互斥锁
+        // 2. 服务端返回后需要执行客户端 Future 对象的 done 回调
+        // 3. 客户端 Future 对象的 done 回调需要获取回调组的互斥锁
         // 4. 但互斥锁已被 timer_callback 持有
         // 5. 死锁！
         // ============================================================
-        auto request = std::make_shared<example_interfaces::srv::Trigger::Request>();
+        auto request = std::make_shared<std_srvs::srv::Trigger::Request>();
         auto result_future = client_->async_send_request(request);
         RCLCPP_INFO(this->get_logger(), "[Timer][thread %zu] Service call sent, waiting for response...", get_thread_id());
         
@@ -129,14 +100,9 @@ private:
         {
             RCLCPP_ERROR(this->get_logger(), "[Timer][thread %zu] Unknown future status: %d", get_thread_id(), static_cast<int>(status));
         }
-
-        // 在 MutuallyExclusive 回调组中，服务回调永远不会被执行
-        // 因为组锁被定时器回调持有
     }
 
-    rclcpp::CallbackGroup::SharedPtr bad_group_;
-    rclcpp::Service<example_interfaces::srv::Trigger>::SharedPtr srv_;
-    rclcpp::Client<example_interfaces::srv::Trigger>::SharedPtr client_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr client_;
     rclcpp::TimerBase::SharedPtr timer_;
 };
 
@@ -150,26 +116,19 @@ public:
     FixedNode() : Node("fixed_node"), call_count_(0)
     {
         // ================================================================
-        // 正确设计：服务端和定时器使用不同的回调组
+        // 正确设计：客户端和定时器使用不同的回调组
         // ================================================================
         timer_group_ = this->create_callback_group(
             rclcpp::CallbackGroupType::MutuallyExclusive);
-        service_group_ = this->create_callback_group(
+        client_group_ = this->create_callback_group(
             rclcpp::CallbackGroupType::MutuallyExclusive);
         sub_group_ = this->create_callback_group(
             rclcpp::CallbackGroupType::MutuallyExclusive);
 
-        // 服务端 —— 在 service_group_ 中
-        srv_ = this->create_service<example_interfaces::srv::Trigger>(
-            "/fixed_trigger",
-            std::bind(&FixedNode::service_callback, this,
-                      std::placeholders::_1, std::placeholders::_2),
-            rclcpp::ServicesQoS(), service_group_);
-
         // 客户端 —— Call Service
-        client_ = this->create_client<example_interfaces::srv::Trigger>(
-            "/fixed_trigger",
-            rclcpp::ServicesQoS(), service_group_);
+        client_ = this->create_client<std_srvs::srv::Trigger>(
+            "/cbg_deadlock_demo",
+            rclcpp::ServicesQoS(), client_group_);
 
         // Timer —— 在 timer_group_ 中
         timer_ = this->create_wall_timer(
@@ -186,18 +145,18 @@ public:
             sub_opts);
 
         RCLCPP_INFO(this->get_logger(), "================================================================");
-        RCLCPP_INFO(this->get_logger(), "正确设计节点启动 (C++)");
-        RCLCPP_INFO(this->get_logger(), "  服务端 → service_group (独立)");
-        RCLCPP_INFO(this->get_logger(), "  Timer → timer_group (独立)");
-        RCLCPP_INFO(this->get_logger(), "  订阅   → sub_group (独立)");
-        RCLCPP_INFO(this->get_logger(), "  使用 MultiThreadedExecutor → 不会死锁");
+        RCLCPP_INFO(this->get_logger(), "Fixed Node Started");
+        RCLCPP_INFO(this->get_logger(), "  Client → client_group (Separated)");
+        RCLCPP_INFO(this->get_logger(), "  Timer → timer_group (Separated)");
+        RCLCPP_INFO(this->get_logger(), "  Subscription → sub_group (Separated)");
+        RCLCPP_INFO(this->get_logger(), "  Using MultiThreadedExecutor → No Deadlock");
         RCLCPP_INFO(this->get_logger(), "================================================================");
     }
 
 private:
     void service_callback(
-        const std::shared_ptr<example_interfaces::srv::Trigger::Request> request,
-        const std::shared_ptr<example_interfaces::srv::Trigger::Response> response)
+        const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
+        const std::shared_ptr<std_srvs::srv::Trigger::Response> response)
     {
         (void)request;
         RCLCPP_INFO(this->get_logger(), "[Service][thread %zu] Received request, processing...", get_thread_id());
@@ -215,7 +174,7 @@ private:
 
         // 使用 async_send_request 异步调用
         // 服务端在不同的回调组中，可以并发执行
-        auto request = std::make_shared<example_interfaces::srv::Trigger::Request>();
+        auto request = std::make_shared<std_srvs::srv::Trigger::Request>();
         auto future = client_->async_send_request(request);
 
         // 注意：不要在这里同步等待 future 的结果！
@@ -229,10 +188,9 @@ private:
     }
 
     rclcpp::CallbackGroup::SharedPtr timer_group_;
-    rclcpp::CallbackGroup::SharedPtr service_group_;
+    rclcpp::CallbackGroup::SharedPtr client_group_;
     rclcpp::CallbackGroup::SharedPtr sub_group_;
-    rclcpp::Service<example_interfaces::srv::Trigger>::SharedPtr srv_;
-    rclcpp::Client<example_interfaces::srv::Trigger>::SharedPtr client_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr client_;
     rclcpp::TimerBase::SharedPtr timer_;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_;
     int call_count_;
@@ -241,51 +199,89 @@ private:
 // ================================================================
 // 最佳实践版本 —— 避免回调中调用自己的服务
 // ================================================================
+//
+// 关键点：executor.spin_until_future_complete(future) 必须在「执行器 spin 线程
+// 之外」的线程调用。如果在一个正跑在执行器上的回调里调用它，会递归 spin 同一个
+// 执行器，导致未定义行为 / 死锁。
+//
+// 因此这里用一个独立的 worker 线程发请求并等待结果；主线程不对该执行器并发 spin，
+// 只负责保活。服务回调由 worker 线程在 spin_until_future_complete 内部被驱动执行。
 
 class BestPracticeNode : public rclcpp::Node
 {
 public:
-    BestPracticeNode() : Node("best_practice_node")
+    explicit BestPracticeNode(rclcpp::Executor & executor)
+        : Node("spin_future_node"), executor_(executor), keep_running_(true)
     {
-        // 只需要一个回调组
-        group_ = this->create_callback_group(
+        client_group_ = this->create_callback_group(
             rclcpp::CallbackGroupType::MutuallyExclusive);
 
-        timer_ = this->create_wall_timer(
-            2s,
-            std::bind(&BestPracticeNode::timer_callback, this),
-            group_);
+        // 客户端 —— 调用本节点的服务
+        client_ = this->create_client<std_srvs::srv::Trigger>(
+            "/cbg_deadlock_demo", rclcpp::ServicesQoS(), client_group_);
 
-        RCLCPP_INFO(this->get_logger(), "================================================================");
-        RCLCPP_INFO(this->get_logger(), "最佳实践节点启动 (C++)");
-        RCLCPP_INFO(this->get_logger(), "  不在回调中调用自己的服务");
-        RCLCPP_INFO(this->get_logger(), "  而是直接调用内部方法");
-        RCLCPP_INFO(this->get_logger(), "================================================================");
+        RCLCPP_INFO(get_logger(), "================================================================");
+        RCLCPP_INFO(get_logger(), "Best Practice Node Started");
+        RCLCPP_INFO(get_logger(), "  ");
+        RCLCPP_INFO(get_logger(), "  通过 spin_until_future_complete 驱动并等待结果");
+        RCLCPP_INFO(get_logger(), "  关键点：不能在回调内递归 spin 同一执行器！");
+        RCLCPP_INFO(get_logger(), "================================================================");
+
+        worker_ = std::thread(&BestPracticeNode::worker_loop, this);
+    }
+
+    ~BestPracticeNode()
+    {
+        keep_running_ = false;
+        if (worker_.joinable())
+        {
+            worker_.join();
+        }
     }
 
 private:
-    /**
-     * 核心逻辑封装在普通方法中（而非服务回调中）
-     * 最佳实践：直接调用方法，避免服务调用的开销和死锁风险
-     */
-    std::pair<bool, std::string> do_something()
+    void worker_loop()
     {
-        RCLCPP_INFO(this->get_logger(), "[Core Logic][thread %zu] Executing...", get_thread_id());
-        std::this_thread::sleep_for(500ms);
-        RCLCPP_INFO(this->get_logger(), "[Core Logic] Processing complete");
-        return {true, "Processing successful"};
+        // 等待服务可用（同进程内通常立即可用，这里加个超时保险）
+        if (!client_->wait_for_service(std::chrono::seconds(5)))
+        {
+            RCLCPP_ERROR(get_logger(), "[Worker] service not available, exit worker");
+            return;
+        }
+
+        while (keep_running_ && rclcpp::ok())
+        {
+            auto request = std::make_shared<std_srvs::srv::Trigger::Request>();
+            auto future = client_->async_send_request(request);
+            RCLCPP_INFO(get_logger(), "[Worker][thread %zu] request sent, spin_until_future_complete ...",
+                        get_thread_id());
+
+            // 在 worker 线程上调用 spin_until_future_complete：
+            // 它会在「调用线程」上驱动执行器，进而执行服务回调、把 future 置为就绪后返回。
+            // worker 线程本身不是执行器的持续 spin 线程，因此不会递归 spin / 死锁。
+            auto code = executor_.spin_until_future_complete(future);
+            if (code == rclcpp::FutureReturnCode::SUCCESS)
+            {
+                auto response = future.get();
+                RCLCPP_INFO(get_logger(), "[Worker][thread %zu] got response: success=%s, msg=\"%s\"",
+                            get_thread_id(), response->success ? "true" : "false",
+                            response->message.c_str());
+            }
+            else
+            {
+                RCLCPP_WARN(get_logger(), "[Worker] spin_until_future_complete returned: %d",
+                            static_cast<int>(code));
+            }
+
+            std::this_thread::sleep_for(2s);
+        }
     }
 
-    void timer_callback()
-    {
-        auto [success, message] = do_something();
-        RCLCPP_INFO(this->get_logger(),
-                    "[Timer][thread %zu] Result: success=%s, msg=\"%s\"",
-                    get_thread_id(), success ? "true" : "false", message.c_str());
-    }
-
-    rclcpp::CallbackGroup::SharedPtr group_;
-    rclcpp::TimerBase::SharedPtr timer_;
+    rclcpp::Executor & executor_;
+    std::atomic<bool> keep_running_;
+    std::thread worker_;
+    rclcpp::CallbackGroup::SharedPtr client_group_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr client_;
 };
 
 // ================================================================
@@ -296,7 +292,7 @@ void print_usage()
 {
     std::cout << "  1 - 死锁演示（MultiThreadedExecutor + 同组服务调用）\n"
               << "  2 - 正确版本（MultiThreadedExecutor + 独立回调组）\n"
-              << "  3 - 最佳实践（直接方法调用）\n"
+              << "  3 - 最佳实践（spin_until_future_complete 独立线程驱动并等待结果）\n"
               << std::endl;
 }
 
@@ -304,10 +300,10 @@ int main(int argc, char **argv)
 {
     rclcpp::init(argc, argv);
 
-    std::cout << "请输入模式 (1/2/3): " << std::endl;
-    print_usage();
-    int mode;
-    std::cin >> mode;
+    // std::cout << "请输入模式 (1/2/3): " << std::endl;
+    // print_usage();
+    int mode = 1;
+    // std::cin >> mode;
 
     switch (mode)
     {
@@ -343,11 +339,28 @@ int main(int argc, char **argv)
         }
         break;
     }
+    case 3:
+    {
+        // spin_until_future_complete 演示
+        rclcpp::executors::MultiThreadedExecutor executor(
+            rclcpp::ExecutorOptions(), 4);
+        auto node = std::make_shared<BestPracticeNode>(executor);
+        executor.add_node(node);
+        RCLCPP_INFO(node->get_logger(),
+                    "模式3：worker 线程用 spin_until_future_complete 驱动并等待服务结果，Ctrl+C 退出");
+
+        // 注意：这里千万不能再 executor.spin()，否则会与 worker 线程里的
+        // spin_until_future_complete 并发 spin 同一个执行器（未定义行为）。
+        // 主线程只负责保活即可。
+        while (rclcpp::ok())
+        {
+            std::this_thread::sleep_for(500ms);
+        }
+        // node 离开作用域时析构，worker 线程被 join，executor 随后析构
+        break;
+    }
     default:
     {
-        // 最佳实践
-        auto node = std::make_shared<BestPracticeNode>();
-        rclcpp::spin(node);
         break;
     }
     }
