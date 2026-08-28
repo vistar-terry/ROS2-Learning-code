@@ -5,6 +5,7 @@ from launch_ros.descriptions import ComposableNode
 
 def generate_launch_description():
     return LaunchDescription([
+        # 创建组件容器
         ComposableNodeContainer(
             name='sensor_pipeline_container',
             namespace='',
@@ -12,6 +13,7 @@ def generate_launch_description():
             executable='component_container',
             # ★ 关键：将所有组件放在同一个容器中
             composable_node_descriptions=[
+                # 加载组件 SensorSourceComponent
                 ComposableNode(
                     package='component_learning_cpp',
                     plugin='SensorSourceComponent',
@@ -22,6 +24,7 @@ def generate_launch_description():
                         'noise_amplitude': 2.0,
                     }],
                 ),
+                # 加载组件 DataFilterComponent
                 ComposableNode(
                     package='component_learning_cpp',
                     plugin='DataFilterComponent',
@@ -32,6 +35,7 @@ def generate_launch_description():
                         'output_topic': 'filtered_temperature',
                     }],
                 ),
+                # 加载组件 DataDisplayComponent
                 ComposableNode(
                     package='component_learning_cpp',
                     plugin='DataDisplayComponent',

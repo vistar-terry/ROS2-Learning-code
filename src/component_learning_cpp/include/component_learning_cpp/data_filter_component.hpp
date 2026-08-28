@@ -9,15 +9,15 @@
 class DataFilterComponent : public rclcpp::Node
 {
 public:
-  explicit DataFilterComponent(const rclcpp::NodeOptions & options);
+    explicit DataFilterComponent(const rclcpp::NodeOptions &options);
 
 private:
-  void on_temperature(const sensor_msgs::msg::Temperature::SharedPtr msg);
+    void on_temperature(const sensor_msgs::msg::Temperature::SharedPtr msg);
 
-  rclcpp::Subscription<sensor_msgs::msg::Temperature>::SharedPtr sub_;
-  rclcpp::Publisher<sensor_msgs::msg::Temperature>::SharedPtr pub_;
-  std::deque<double> buffer_;
-  size_t window_size_ = 5;  // 滑动窗口大小
+    rclcpp::Subscription<sensor_msgs::msg::Temperature>::SharedPtr sub_;
+    rclcpp::Publisher<sensor_msgs::msg::Temperature>::SharedPtr pub_;
+    std::deque<double> buffer_;
+    size_t window_size_ = 5; // 滑动窗口大小
 };
 
-#endif  // DATA_FILTER_COMPONENT_HPP_
+#endif // DATA_FILTER_COMPONENT_HPP_

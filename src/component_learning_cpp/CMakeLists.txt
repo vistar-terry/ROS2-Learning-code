@@ -38,7 +38,7 @@ ament_target_dependencies(${PROJECT_NAME}_components
   std_msgs
 )
 
-# ★ 关键：注册组件节点
+# ★ 关键：注册组件节点，导出组件注册信息
 #    第一个参数是共享库 target 名
 #    后续参数是组件类的完整限定名
 rclcpp_components_register_nodes(${PROJECT_NAME}_components

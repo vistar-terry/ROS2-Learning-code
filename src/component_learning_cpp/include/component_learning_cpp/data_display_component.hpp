@@ -8,13 +8,13 @@
 class DataDisplayComponent : public rclcpp::Node
 {
 public:
-  explicit DataDisplayComponent(const rclcpp::NodeOptions & options);
+    explicit DataDisplayComponent(const rclcpp::NodeOptions &options);
 
 private:
-  void on_filtered_temperature(const sensor_msgs::msg::Temperature::SharedPtr msg);
+    void on_filtered_temperature(const sensor_msgs::msg::Temperature::SharedPtr msg);
 
-  rclcpp::Subscription<sensor_msgs::msg::Temperature>::SharedPtr sub_;
-  size_t count_ = 0;  // 收到的消息计数
+    rclcpp::Subscription<sensor_msgs::msg::Temperature>::SharedPtr sub_;
+    size_t count_ = 0; // 收到的消息计数
 };
 
-#endif  // DATA_DISPLAY_COMPONENT_HPP_
+#endif // DATA_DISPLAY_COMPONENT_HPP_

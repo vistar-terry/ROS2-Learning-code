@@ -9,15 +9,15 @@
 class SensorSourceComponent : public rclcpp::Node
 {
 public:
-  // ★ 组件必须使用 NodeOptions 参数的构造函数
-  explicit SensorSourceComponent(const rclcpp::NodeOptions & options);
+    // ★ 组件必须使用 NodeOptions 参数的构造函数
+    explicit SensorSourceComponent(const rclcpp::NodeOptions &options);
 
 private:
-  void publish_temperature();
+    void publish_temperature();
 
-  rclcpp::Publisher<sensor_msgs::msg::Temperature>::SharedPtr pub_;
-  rclcpp::TimerBase::SharedPtr timer_;
-  double temperature_ = 25.0;  // 初始温度值
+    rclcpp::Publisher<sensor_msgs::msg::Temperature>::SharedPtr pub_;
+    rclcpp::TimerBase::SharedPtr timer_;
+    double temperature_ = 25.0; // 初始温度值
 };
 
-#endif  // SENSOR_SOURCE_COMPONENT_HPP_
+#endif // SENSOR_SOURCE_COMPONENT_HPP_
