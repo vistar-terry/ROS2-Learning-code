@@ -113,7 +113,7 @@ private:
 class FixedNode : public rclcpp::Node
 {
 public:
-    FixedNode() : Node("fixed_node"), call_count_(0)
+    FixedNode() : Node("fixed_node")
     {
         // ================================================================
         // 正确设计：客户端和定时器使用不同的回调组
@@ -121,8 +121,6 @@ public:
         timer_group_ = this->create_callback_group(
             rclcpp::CallbackGroupType::MutuallyExclusive);
         client_group_ = this->create_callback_group(
-            rclcpp::CallbackGroupType::MutuallyExclusive);
-        sub_group_ = this->create_callback_group(
             rclcpp::CallbackGroupType::MutuallyExclusive);
 
         // 客户端 —— Call Service
@@ -132,17 +130,9 @@ public:
 
         // Timer —— 在 timer_group_ 中
         timer_ = this->create_wall_timer(
-            2s,
+            5s,
             std::bind(&FixedNode::timer_callback, this),
             timer_group_);
-
-        // 订阅 —— 在 sub_group_ 中
-        rclcpp::SubscriptionOptions sub_opts;
-        sub_opts.callback_group = sub_group_;
-        sub_ = this->create_subscription<std_msgs::msg::String>(
-            "/status", 10,
-            std::bind(&FixedNode::status_callback, this, std::placeholders::_1),
-            sub_opts);
 
         RCLCPP_INFO(this->get_logger(), "================================================================");
         RCLCPP_INFO(this->get_logger(), "Fixed Node Started");
@@ -154,46 +144,39 @@ public:
     }
 
 private:
-    void service_callback(
-        const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
-        const std::shared_ptr<std_srvs::srv::Trigger::Response> response)
-    {
-        (void)request;
-        RCLCPP_INFO(this->get_logger(), "[Service][thread %zu] Received request, processing...", get_thread_id());
-        std::this_thread::sleep_for(500ms);
-        call_count_++;
-        response->success = true;
-        response->message = "Service processed successfully, call #" + std::to_string(call_count_);
-    }
-
     void timer_callback()
     {
-        call_count_++;
-        RCLCPP_INFO(this->get_logger(),
-                    "[Timer][thread %zu] Call Service #%d...", get_thread_id(), call_count_);
+        RCLCPP_INFO(this->get_logger(), "[Timer][thread %zu] Call Service ...", get_thread_id());
 
-        // 使用 async_send_request 异步调用
-        // 服务端在不同的回调组中，可以并发执行
         auto request = std::make_shared<std_srvs::srv::Trigger::Request>();
-        auto future = client_->async_send_request(request);
-
-        // 注意：不要在这里同步等待 future 的结果！
-        // 如果需要结果，使用 spin_until_future_complete 或回调
-        RCLCPP_INFO(this->get_logger(), "[Timer][thread %zu] Service call sent", get_thread_id());
-    }
-
-    void status_callback(const std_msgs::msg::String::SharedPtr msg)
-    {
-        RCLCPP_INFO(this->get_logger(), "[Subscription][thread %zu] Status: %s", get_thread_id(), msg->data.c_str());
+        auto result_future = client_->async_send_request(request);
+        RCLCPP_INFO(this->get_logger(), "[Timer][thread %zu] Service call sent, waiting for response...", get_thread_id());
+        
+        std::future_status status = result_future.wait_for(10s);
+        if (status == std::future_status::ready)
+        {
+            auto response = result_future.get();
+            RCLCPP_INFO(this->get_logger(), "[Timer][thread %zu] Service responded: %s, message: %s", 
+                get_thread_id(), response->success ? "Success" : "Failure", response->message.c_str());
+        }
+        else if (status == std::future_status::timeout)
+        {
+            RCLCPP_WARN(this->get_logger(), "[Timer][thread %zu] Waiting for service response timed out.", get_thread_id());
+        }
+        else if (status == std::future_status::deferred)
+        {
+            RCLCPP_WARN(this->get_logger(), "[Timer][thread %zu] Future is deferred.", get_thread_id());
+        }
+        else
+        {
+            RCLCPP_ERROR(this->get_logger(), "[Timer][thread %zu] Unknown future status: %d", get_thread_id(), static_cast<int>(status));
+        }
     }
 
     rclcpp::CallbackGroup::SharedPtr timer_group_;
     rclcpp::CallbackGroup::SharedPtr client_group_;
-    rclcpp::CallbackGroup::SharedPtr sub_group_;
-    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr client_;
     rclcpp::TimerBase::SharedPtr timer_;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_;
-    int call_count_;
+    rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr client_;
 };
 
 // ================================================================
@@ -302,7 +285,7 @@ int main(int argc, char **argv)
 
     // std::cout << "请输入模式 (1/2/3): " << std::endl;
     // print_usage();
-    int mode = 1;
+    int mode = 2;
     // std::cin >> mode;
 
     switch (mode)
