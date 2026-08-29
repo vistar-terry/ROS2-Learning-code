@@ -9,8 +9,10 @@
  * 安装：sudo apt install ros-jazzy-cm-executors
  */
 
-#include <cm_executors/events_cbg_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
+#if (RCLCPP_VERSION_MAJOR*10000 + RCLCPP_VERSION_MINOR*100 + RCLCPP_VERSION_PATCH) < 280120
+#include <cm_executors/events_cbg_executor.hpp>
+#endif
 #include <std_msgs/msg/string.hpp>
 
 using namespace std::chrono_literals;

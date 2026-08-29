@@ -12,9 +12,14 @@
  */
 
 #include <rclcpp/rclcpp.hpp>
+// ROS2的发布计划中
 // 在 Lyrical(2026) 版本 之前，EventsCBGExecutor 来自 cm_executors 包，非 rclcpp 自带
 // 从 Lyrical(2026) 版本 开始，EventsCBGExecutor 已经集成到 rclcpp 中，直接使用 #include <rclcpp/rclcpp.hpp> 即可
+// Jazzy(2026.6.9) 版本的 rclcpp(28.1.20) 通过反向移植的方式首次引入了 EventsCBGExecutor，直接使用 #include <rclcpp/rclcpp.hpp> 即可
+// 之前的版本，EventsCBGExecutor 来自 cm_executors 包，非 rclcpp 自带，需要 #include <cm_executors/events_cbg_executor.hpp>
+#if (RCLCPP_VERSION_MAJOR*10000 + RCLCPP_VERSION_MINOR*100 + RCLCPP_VERSION_PATCH) < 280120
 #include <cm_executors/events_cbg_executor.hpp>
+#endif
 #include <std_msgs/msg/string.hpp>
 #include <chrono>
 #include <atomic>

@@ -20,6 +20,17 @@ find_package(nav_msgs REQUIRED)
 find_package(example_interfaces REQUIRED)
 find_package(cm_executors REQUIRED)
 
+# 获取rclcpp版本
+string(REPLACE "." ";" _rc_vlist "${rclcpp_VERSION}")
+list(GET _rc_vlist 0 _rc_major)
+list(GET _rc_vlist 1 _rc_minor)
+list(GET _rc_vlist 2 _rc_patch)
+add_compile_definitions(
+  RCLCPP_VERSION_MAJOR=${_rc_major}
+  RCLCPP_VERSION_MINOR=${_rc_minor}
+  RCLCPP_VERSION_PATCH=${_rc_patch}
+)
+
 # ============================================================
 # 12 个演示节点
 # ============================================================
