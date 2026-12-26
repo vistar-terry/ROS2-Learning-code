@@ -175,7 +175,7 @@
                 <topic>/cmd_vel</topic>
                 <odom_topic>/odom</odom_topic>
                 <!-- gz-sim 会把 frame 名限定在模型命名空间下：
-                     odom→mycar/odom、base_footprint→mycar/base_footprint；
+                     odom→mbot/odom、base_footprint→mbot/base_footprint；
                      launch 中 robot_state_publisher 用 frame_prefix 对齐 -->
                 <odom_frame>odom</odom_frame>
                 <robot_base_frame>base_footprint</robot_base_frame>

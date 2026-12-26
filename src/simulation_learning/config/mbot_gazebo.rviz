@@ -50,7 +50,7 @@ Visualization Manager:
         Expand Tree: false
         Link Tree Style: Links in Alphabetic Order
       Name: RobotModel
-      TF Prefix: mycar
+      TF Prefix: mbot
       Update Interval: 0
       Value: true
       Visual Enabled: true
@@ -108,7 +108,7 @@ Visualization Manager:
   Global Options:
     Background Color: 48; 48; 48
     Default Light: true
-    Fixed Frame: mycar/odom
+    Fixed Frame: mbot/odom
     Frame Rate: 30
   Name: root
   Tools:

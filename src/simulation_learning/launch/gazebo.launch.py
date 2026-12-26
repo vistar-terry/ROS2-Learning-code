@@ -60,9 +60,9 @@ def generate_launch_description():
 
     # ============================================================
     # 2. robot_state_publisher：发布 TF（结合桥接的 /joint_states）
-    #    frame_prefix：gz-sim 会给 TF frame 加模型名前缀（mycar/odom、
-    #    mycar/base_footprint、mycar/base_footprint/laser），RSP 侧同样加
-    #    mycar/ 前缀，保证两棵 TF 树拼接一致
+    #    frame_prefix：gz-sim 会给 TF frame 加模型名前缀（mbot/odom、
+    #    mbot/base_footprint、mbot/base_footprint/laser），RSP 侧同样加
+    #    mbot/ 前缀，保证两棵 TF 树拼接一致
     # ============================================================
     robot_state_publisher = Node(
         package='robot_state_publisher',
@@ -72,7 +72,7 @@ def generate_launch_description():
         parameters=[{
             'robot_description': robot_description_content,
             'use_sim_time': LaunchConfiguration('use_sim_time'),
-            'frame_prefix': 'mycar/',
+            'frame_prefix': 'mbot/',
         }],
     )
 
@@ -84,7 +84,7 @@ def generate_launch_description():
         executable='create',
         name='spawn_entity',
         output='screen',
-        arguments=['-topic', 'robot_description', '-name', 'mycar'],
+        arguments=['-topic', 'robot_description', '-name', 'mbot'],
     )
 
     # ============================================================
@@ -111,18 +111,18 @@ def generate_launch_description():
             # 相机图像与相机参数（渲染型传感器，由 world 的 sensors-system 驱动）
             '/camera/image_raw@sensor_msgs/msg/Image[gz.msgs.Image',
             '/camera/image_raw_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-            # TF：gz-sim 8 把差速插件的 TF 发布在 /model/mycar/tf（模型命名空间），
+            # TF：gz-sim 8 把差速插件的 TF 发布在 /model/mbot/tf（模型命名空间），
             # remap 成 /tf 后与 robot_state_publisher 的 TF 合成一棵树
-            '/model/mycar/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
+            '/model/mbot/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V',
         ],
         remappings=[
-            ('/model/mycar/tf', '/tf'),
+            ('/model/mbot/tf', '/tf'),
         ],
     )
 
     # ============================================================
     # 5. 传感器 frame 衔接：gz 发布的 /scan 头部 frame 是 scoped 名
-    #    mycar/base_footprint/laser，与 URDF 的 laser_link 不同名；
+    #    mbot/base_footprint/laser，与 URDF 的 laser_link 不同名；
     #    用一条静态 TF（即 laser_joint 的原点 0,0,0.105）把两棵树拼起来
     # ============================================================
     laser_frame_fix = Node(
@@ -133,8 +133,8 @@ def generate_launch_description():
         parameters=[{'use_sim_time': LaunchConfiguration('use_sim_time')}],
         arguments=[
             '--x', '0', '--y', '0', '--z', '0.105',
-            '--frame-id', 'mycar/base_link',
-            '--child-frame-id', 'mycar/base_footprint/laser',
+            '--frame-id', 'mbot/base_link',
+            '--child-frame-id', 'mbot/base_footprint/laser',
         ],
     )
 
@@ -147,8 +147,8 @@ def generate_launch_description():
         parameters=[{'use_sim_time': LaunchConfiguration('use_sim_time')}],
         arguments=[
             '--x', '0.18', '--y', '0', '--z', '0.055',
-            '--frame-id', 'mycar/base_link',
-            '--child-frame-id', 'mycar/base_footprint/camera',
+            '--frame-id', 'mbot/base_link',
+            '--child-frame-id', 'mbot/base_footprint/camera',
         ],
     )
 

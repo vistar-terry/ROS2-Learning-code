@@ -1,0 +1,19 @@
+# 自动巡检机器人参数配置（与 nav_learning_py 版一致）
+# 通过 --params-file 或 patrol.launch.py 加载
+#
+# initial_point: 初始位姿 [x, y, yaw]
+# target_points: 目标点集，每三个一组 [x, y, yaw]
+# base_frame:    机器人基础坐标系（mbot 仿真机器人带前缀）
+# image_save_path: 图像保存目录（为空则不保存图像）
+patrol_node:
+  ros__parameters:
+    initial_point: [0.0, 0.0, 0.0]
+    target_points: [
+      0.0, 0.0, 0.0,
+      1.0, 2.0, 3.14,
+      -4.5, 1.5, 1.57,
+      -8.0, -5.0, 1.57,
+      1.0, -5.0, 3.14,
+      ]
+    base_frame: mbot/base_footprint
+    image_save_path: ''
