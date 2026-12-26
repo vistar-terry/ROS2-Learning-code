@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!-- 顶层模型：底盘 + 激光雷达 + 单目相机（Gazebo Harmonic 版）
+     对应 ROS1 教程的 mbot_with_laser_camera.xacro，作为仿真默认模型。 -->
+<robot name="mbot_with_laser_camera_gazebo" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <!-- 底盘（含差速驱动插件与 4 个关节状态） -->
+    <xacro:include filename="$(find simulation_learning)/models/xacro/gazebo/mbot_base_gazebo.xacro" />
+    <xacro:mbot_base_gazebo />
+
+    <!-- 激光雷达 -->
+    <xacro:include filename="$(find simulation_learning)/models/xacro/sensors/laser_gazebo.xacro" />
+    <xacro:property name="laser_offset_z" value="0.105" />
+    <joint name="laser_joint" type="fixed">
+        <origin xyz="0 0 ${laser_offset_z}" rpy="0 0 0" />
+        <parent link="base_link" />
+        <child link="laser_link" />
+    </joint>
+    <xacro:laser prefix="laser" />
+
+    <!-- 单目相机 -->
+    <xacro:include filename="$(find simulation_learning)/models/xacro/sensors/camera_gazebo.xacro" />
+    <!-- 与 ROS1 教程一致：floor_link 方案下相机 joint 为 (0.18, 0, 0.055) -->
+    <xacro:property name="camera_offset_x" value="0.18" />
+    <xacro:property name="camera_offset_y" value="0" />
+    <xacro:property name="camera_offset_z" value="0.055" />
+
+    <joint name="camera_joint" type="fixed">
+        <origin xyz="${camera_offset_x} ${camera_offset_y} ${camera_offset_z}" rpy="0 0 0" />
+        <parent link="base_link" />
+        <child link="camera_link" />
+    </joint>
+    <xacro:usb_camera prefix="camera" />
+
+</robot>

@@ -1,0 +1,73 @@
+<?xml version="1.0"?>
+<!-- Gazebo Harmonic 版深度相机（Kinect）：libgazebo_ros_openni_kinect.so 换成
+     gz-sim-rgbd-camera-system + type="rgbd_camera" 传感器。
+     发布话题（gz.msgs 类型，由 ros_gz_bridge 桥接）：
+       /kinect/image        彩色图   gz.msgs.Image        → sensor_msgs/msg/Image
+       /kinect/depth_image  深度图   gz.msgs.Image        → sensor_msgs/msg/Image
+       /kinect/points       点云     gz.msgs.PointCloudPacked → sensor_msgs/msg/PointCloud2
+       /kinect/camera_info  相机参数 gz.msgs.CameraInfo   → sensor_msgs/msg/CameraInfo
+     光学坐标系 ${prefix}_frame_optical 与 ROS1 版保持一致（z 轴朝前）。 -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:macro name="kinect_camera" params="prefix:=camera">
+        <link name="${prefix}_link">
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 1.5708" />
+                <geometry>
+                    <mesh filename="package://simulation_learning/meshes/kinect.dae" />
+                </geometry>
+                <material name="white" />
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <box size="0.04 0.04 0.06" />
+                </geometry>
+            </collision>
+            <inertial>
+                <mass value="0.1" />
+                <inertia ixx="0.00004" ixy="0.0" ixz="0.0"
+                    iyy="0.00004" iyz="0.0"
+                    izz="0.00004" />
+            </inertial>
+        </link>
+
+        <!-- 光学坐标系：gz/ROS 图像约定 z 轴朝前、x 轴朝右 -->
+        <joint name="${prefix}_optical_joint" type="fixed">
+            <origin xyz="0 0 0" rpy="${-1.5708} 0 ${-1.5708}" />
+            <parent link="${prefix}_link" />
+            <child link="${prefix}_frame_optical" />
+        </joint>
+        <link name="${prefix}_frame_optical" />
+
+        <gazebo reference="${prefix}_link">
+            <material>Gazebo/White</material>
+            <!-- 深度相机传感器：20 Hz、FOV 60°、640x480 -->
+            <sensor name="${prefix}" type="rgbd_camera">
+                <topic>/${prefix}</topic>
+                <update_rate>20</update_rate>
+                <always_on>1</always_on>
+                <visualize>false</visualize>
+                <camera>
+                    <horizontal_fov>1.047</horizontal_fov>
+                    <image>
+                        <width>640</width>
+                        <height>480</height>
+                        <format>R8G8B8</format>
+                    </image>
+                    <clip>
+                        <near>0.05</near>
+                        <far>8.0</far>
+                    </clip>
+                    <depth_camera>
+                        <output>points</output>
+                    </depth_camera>
+                </camera>
+            </sensor>
+        </gazebo>
+
+        <!-- RGBD 为渲染型传感器：由 world 中加载的 gz-sim-sensors-system 驱动，
+             无需在模型里再声明系统插件 -->
+    </xacro:macro>
+
+</robot>

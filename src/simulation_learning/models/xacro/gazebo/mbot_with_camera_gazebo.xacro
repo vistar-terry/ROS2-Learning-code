@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!-- 顶层模型：底盘 + 单目相机（Gazebo Harmonic 版） -->
+<robot name="mbot_with_camera_gazebo" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <!-- 底盘（含差速驱动插件） -->
+    <xacro:include filename="$(find simulation_learning)/models/xacro/gazebo/mbot_base_gazebo.xacro" />
+    <xacro:mbot_base_gazebo />
+
+    <!-- 单目相机 -->
+    <xacro:include filename="$(find simulation_learning)/models/xacro/sensors/camera_gazebo.xacro" />
+    <!-- 与 ROS1 教程一致：floor_link 方案下相机 joint 为 (0.18, 0, 0.055)
+         （相对 base_link 中心，等价于世界坐标 z=0.165） -->
+    <xacro:property name="camera_offset_x" value="0.18" />
+    <xacro:property name="camera_offset_y" value="0" />
+    <xacro:property name="camera_offset_z" value="0.055" />
+
+    <joint name="camera_joint" type="fixed">
+        <origin xyz="${camera_offset_x} ${camera_offset_y} ${camera_offset_z}" rpy="0 0 0" />
+        <parent link="base_link" />
+        <child link="camera_link" />
+    </joint>
+    <xacro:usb_camera prefix="camera" />
+
+</robot>

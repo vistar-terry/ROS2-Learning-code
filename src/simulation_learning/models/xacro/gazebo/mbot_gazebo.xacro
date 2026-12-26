@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- 顶层模型：仅底盘（Gazebo Harmonic 差速驱动版） -->
+<robot name="mbot_gazebo" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <!-- 底盘（含差速驱动插件） -->
+    <xacro:include filename="$(find simulation_learning)/models/xacro/gazebo/mbot_base_gazebo.xacro" />
+    <xacro:mbot_base_gazebo />
+
+</robot>

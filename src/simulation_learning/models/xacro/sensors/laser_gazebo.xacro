@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<!-- Gazebo Harmonic 版激光雷达：libgazebo_ros_laser.so 换成
+     gz-sim-lidar-system + type="lidar" 传感器，话题保持 /scan（gz.msgs.LaserScan），
+     由 ros_gz_bridge 桥接为 sensor_msgs/msg/LaserScan。 -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:property name="laser_radius" value="0.05" />
+    <xacro:property name="laser_length" value="0.05" />
+
+    <xacro:macro name="laser" params="prefix:=laser">
+        <link name="${prefix}_link">
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <cylinder radius="${laser_radius}" length="${laser_length}" />
+                </geometry>
+                <material name="gray" />
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <cylinder radius="${laser_radius}" length="${laser_length}" />
+                </geometry>
+            </collision>
+            <inertial>
+                <mass value="0.1" />
+                <inertia ixx="0.000104" ixy="0.0" ixz="0.0"
+                    iyy="0.000104" iyz="0.0"
+                    izz="0.000125" />
+            </inertial>
+        </link>
+
+        <gazebo reference="${prefix}_link">
+            <material>Gazebo/Black</material>
+            <!-- 激光雷达传感器：360 线、±3 rad、量程 0.10~6.0 m -->
+            <sensor name="${prefix}" type="lidar">
+                <topic>/scan</topic>
+                <update_rate>5.5</update_rate>
+                <always_on>1</always_on>
+                <visualize>true</visualize>
+                <lidar>
+                    <scan>
+                        <horizontal>
+                            <samples>360</samples>
+                            <resolution>1</resolution>
+                            <min_angle>-3</min_angle>
+                            <max_angle>3</max_angle>
+                        </horizontal>
+                    </scan>
+                    <range>
+                        <min>0.10</min>
+                        <max>6.0</max>
+                        <resolution>0.01</resolution>
+                    </range>
+                    <noise>
+                        <type>gaussian</type>
+                        <mean>0.0</mean>
+                        <stddev>0.01</stddev>
+                    </noise>
+                </lidar>
+            </sensor>
+        </gazebo>
+
+        <!-- lidar 数据处理系统（每个模型声明一次；Harmonic 中 CPU 雷达插件名为
+             gz-sim-cpu-lidar-system，插件类名 gz::sim::systems::CpuLidar；
+             渲染型 gpu_lidar 则使用 world 级的 gz-sim-sensors-system） -->
+        <gazebo>
+            <plugin filename="gz-sim-cpu-lidar-system" name="gz::sim::systems::CpuLidar" />
+        </gazebo>
+    </xacro:macro>
+
+</robot>

@@ -30,7 +30,7 @@ class TfTimeTravel(Node):
         self.count = 0
 
         # 创建TF缓冲区，缓存时间30秒
-        self.tf_buffer = Buffer(duration=Duration(seconds=30))
+        self.tf_buffer = Buffer(cache_time=Duration(seconds=30))
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
         # 每3秒执行一次查询演示
@@ -77,11 +77,50 @@ class TfTimeTravel(Node):
             self.get_logger().warn(f'查询历史变换失败: {ex}')
 
         # ============================================================
-        # 3. canTransform 带时间检查
+        # 3. 高级API：指定源时间和目标时间的变换
+        #    这在多传感器融合中非常有用
+        #    例如：获取"在时间t1时，从frame_A到frame_B的变换，
+        #          但使用时间t2时的frame_A作为参考"
+        #
+        #    API: lookup_transform_full(target_frame, target_time,
+        #                              source_frame, source_time,
+        #                              fixed_frame, timeout)
+        # ============================================================
+        try:
+            now = self.get_clock().now()
+            # ⚠️ 目标时间取 100ms 前，而不是当前时刻：
+            #    TF 数据的传输和接收有延迟，查询"当前时刻"时最新数据
+            #    往往略早于当前时间，会触发"外推到未来"（extrapolation
+            #    into the future）异常，这是 TF 使用中的经典坑。
+            #    实践中通常查询 100ms 前的时刻以容忍传输延迟。
+            target_time = now - Duration(seconds=0.1)
+            one_sec_ago = now - Duration(seconds=1)
+
+            advanced_tf = self.tf_buffer.lookup_transform_full(
+                'base_link',             # 目标坐标系
+                target_time,             # 目标时间（100ms前）
+                'rotating_sensor',       # 源坐标系
+                one_sec_ago,             # 源时间（1秒前）
+                'odom',                  # 固定参考坐标系
+                Duration(seconds=0.1))   # 超时
+
+            self.get_logger().info(
+                f'[高级API变换] 在odom参考系下，将1秒前rotating_sensor中的点'
+                f'变换到当前base_link中: '
+                f'x={advanced_tf.transform.translation.x:.3f}, '
+                f'y={advanced_tf.transform.translation.y:.3f}'
+            )
+        except TransformException as ex:
+            self.get_logger().warn(f'高级API查询失败: {ex}')
+
+        # ============================================================
+        # 4. canTransform 带时间检查
         # ============================================================
         five_sec_ago = self.get_clock().now() - Duration(seconds=5)
+        # return_debug_tuple=True 时返回 (是否可用, 错误信息) 元组
         can_transform, error_msg = self.tf_buffer.can_transform(
-            'base_link', 'rotating_sensor', five_sec_ago)
+            'base_link', 'rotating_sensor', five_sec_ago,
+            return_debug_tuple=True)
         if can_transform:
             self.get_logger().info('5秒前的变换可用')
         else:

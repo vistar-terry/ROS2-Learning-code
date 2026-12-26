@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<!-- Gazebo Harmonic 版单目相机：libgazebo_ros_camera.so 换成
+     gz-sim-camera-system + type="camera" 传感器。
+     图像话题 /camera/image_raw（gz.msgs.Image），相机参数话题为
+     /camera/image_raw_info（gz.msgs.CameraInfo），由 ros_gz_bridge 桥接。 -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:macro name="usb_camera" params="prefix:=camera">
+        <link name="${prefix}_link">
+            <visual>
+                <!-- 与 ROS1 教程 camera.xacro 一致：圆柱绕 Y 轴转 90°，镜头朝前 -->
+                <origin xyz="0 0 0" rpy="0 1.57 0" />
+                <geometry>
+                    <cylinder radius="0.02" length="0.05" />
+                </geometry>
+                <material name="black" />
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <box size="0.01 0.04 0.04" />
+                </geometry>
+            </collision>
+            <inertial>
+                <mass value="0.1" />
+                <inertia ixx="0.00004" ixy="0.0" ixz="0.0"
+                    iyy="0.00004" iyz="0.0"
+                    izz="0.00004" />
+            </inertial>
+        </link>
+
+        <gazebo reference="${prefix}_link">
+            <material>Gazebo/Black</material>
+            <!-- 相机传感器：10 Hz、FOV 1.396 rad、640x480（软件渲染友好） -->
+            <sensor name="${prefix}" type="camera">
+                <topic>/camera/image_raw</topic>
+                <update_rate>10</update_rate>
+                <always_on>1</always_on>
+                <visualize>false</visualize>
+                <camera>
+                    <horizontal_fov>1.396</horizontal_fov>
+                    <image>
+                        <width>640</width>
+                        <height>480</height>
+                        <format>R8G8B8</format>
+                    </image>
+                    <clip>
+                        <near>0.05</near>
+                        <far>8.0</far>
+                    </clip>
+                    <noise>
+                        <type>gaussian</type>
+                        <mean>0.0</mean>
+                        <stddev>0.007</stddev>
+                    </noise>
+                </camera>
+            </sensor>
+        </gazebo>
+
+        <!-- 相机为渲染型传感器：由 world 中加载的 gz-sim-sensors-system 驱动，
+             无需在模型里再声明系统插件 -->
+    </xacro:macro>
+
+</robot>

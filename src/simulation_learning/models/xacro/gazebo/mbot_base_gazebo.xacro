@@ -1,0 +1,200 @@
+<?xml version="1.0"?>
+<!-- Gazebo Harmonic 仿真版底盘：带惯性/碰撞体 + 差速驱动插件。
+     与 ROS1 版（libgazebo_ros_diff_drive.so）的差异：
+     - <transmission> 标签删除（那是 ros_control 的描述，gz 插件直接驱动关节）；
+     - 差速插件换成 gz-sim-diff-drive-system，/cmd_vel、/odom、TF(odom→base_footprint) 语义保持一致；
+     - 轮子关节状态由 gz-sim-joint-state-publisher-system 发布到 /joint_states；
+     - 与 ROS2 话题的桥接由 launch 中的 ros_gz_bridge/parameter_bridge 完成。 -->
+<robot name="mbot_gazebo" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <!-- 材质定义（URDF visual 引用名，避免 undefined material 警告） -->
+    <material name="yellow">
+        <color rgba="1 0.4 0 1" />
+    </material>
+    <material name="black">
+        <color rgba="0 0 0 0.95" />
+    </material>
+    <material name="gray">
+        <color rgba="0.25 0.25 0.25 0.95" />
+    </material>
+    <material name="white">
+        <color rgba="1 1 1 0.9" />
+    </material>
+
+    <!-- 尺寸属性（与纯视觉版 base.xacro 一致） -->
+    <xacro:property name="M_PI" value="3.1415926" />
+    <xacro:property name="base_radius" value="0.20" />
+    <xacro:property name="base_length" value="0.16" />
+    <xacro:property name="wheel_radius" value="0.06" />
+    <xacro:property name="wheel_length" value="0.025" />
+    <xacro:property name="wheel_joint_y" value="0.19" />
+    <xacro:property name="caster_radius" value="0.015" />
+    <xacro:property name="caster_joint_x" value="0.18" />
+
+    <!-- 质量属性 -->
+    <xacro:property name="base_mass" value="20" />
+    <xacro:property name="wheel_mass" value="2" />
+    <xacro:property name="caster_mass" value="0.5" />
+    <!-- 轮心相对 base_link 中心的高度偏移（base_link 中心位于地面 z=0.11 处） -->
+    <xacro:property name="wheel_joint_z" value="0.05" />
+
+    <!-- 惯性宏：球体 izz = 2m r^2 / 5 -->
+    <xacro:macro name="sphere_inertial_matrix" params="m r">
+        <inertial>
+            <mass value="${m}" />
+            <inertia ixx="${2*m*r*r/5}" ixy="0.0" ixz="0.0"
+                iyy="${2*m*r*r/5}" iyz="0.0"
+                izz="${2*m*r*r/5}" />
+        </inertial>
+    </xacro:macro>
+
+    <!-- 惯性宏：圆柱（几何轴为 z） ixx=iyy=m(3r^2+h^2)/12，izz=m r^2/2 -->
+    <xacro:macro name="cylinder_inertial_matrix" params="m r h">
+        <inertial>
+            <mass value="${m}" />
+            <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0.0" ixz="0.0"
+                iyy="${m*(3*r*r+h*h)/12}" iyz="0.0"
+                izz="${m*r*r/2}" />
+        </inertial>
+    </xacro:macro>
+
+    <!-- 驱动轮宏：continuous 关节 + 惯性/碰撞 + gz 材质 -->
+    <xacro:macro name="wheel" params="prefix reflect">
+        <joint name="${prefix}_wheel_joint" type="continuous">
+            <origin xyz="0 ${reflect*wheel_joint_y} ${-wheel_joint_z}" rpy="0 0 0" />
+            <parent link="base_link" />
+            <child link="${prefix}_wheel_link" />
+            <axis xyz="0 1 0" />
+        </joint>
+
+        <link name="${prefix}_wheel_link">
+            <visual>
+                <origin xyz="0 0 0" rpy="${M_PI/2} 0 0" />
+                <geometry>
+                    <cylinder radius="${wheel_radius}" length="${wheel_length}" />
+                </geometry>
+                <material name="white" />
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="${M_PI/2} 0 0" />
+                <geometry>
+                    <cylinder radius="${wheel_radius}" length="${wheel_length}" />
+                </geometry>
+            </collision>
+            <xacro:sphere_inertial_matrix m="${wheel_mass}" r="${wheel_radius}" />
+        </link>
+
+        <gazebo reference="${prefix}_wheel_link">
+            <material>Gazebo/White</material>
+            <mu1>1.0</mu1>
+            <mu2>1.0</mu2>
+        </gazebo>
+    </xacro:macro>
+
+    <!-- 脚轮宏：被动支撑球，低摩擦以便转向 -->
+    <xacro:macro name="caster" params="prefix reflect">
+        <joint name="${prefix}_caster_joint" type="continuous">
+            <origin xyz="${reflect*caster_joint_x} 0 ${-(base_length/2 + caster_radius)}" rpy="0 0 0" />
+            <parent link="base_link" />
+            <child link="${prefix}_caster_link" />
+            <axis xyz="0 1 0" />
+        </joint>
+
+        <link name="${prefix}_caster_link">
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <sphere radius="${caster_radius}" />
+                </geometry>
+                <material name="black" />
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <sphere radius="${caster_radius}" />
+                </geometry>
+            </collision>
+            <xacro:sphere_inertial_matrix m="${caster_mass}" r="${caster_radius}" />
+        </link>
+
+        <gazebo reference="${prefix}_caster_link">
+            <material>Gazebo/Black</material>
+            <mu1>0.1</mu1>
+            <mu2>0.1</mu2>
+        </gazebo>
+    </xacro:macro>
+
+    <!-- 底盘宏 -->
+    <xacro:macro name="mbot_base_gazebo">
+        <!-- base_footprint：机器人在地面的投影，作为里程计与 TF 树的根 -->
+        <link name="base_footprint" />
+
+        <joint name="base_footprint_joint" type="fixed">
+            <origin xyz="0 0 ${base_length/2 + caster_radius*2}" rpy="0 0 0" />
+            <parent link="base_footprint" />
+            <child link="base_link" />
+        </joint>
+
+        <link name="base_link">
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <cylinder length="${base_length}" radius="${base_radius}" />
+                </geometry>
+                <material name="yellow" />
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0" />
+                <geometry>
+                    <cylinder length="${base_length}" radius="${base_radius}" />
+                </geometry>
+            </collision>
+            <xacro:cylinder_inertial_matrix m="${base_mass}" r="${base_radius}" h="${base_length}" />
+        </link>
+
+        <gazebo reference="base_link">
+            <material>Gazebo/Blue</material>
+        </gazebo>
+
+        <!-- 调用轮子宏 -->
+        <xacro:wheel prefix="left" reflect="1" />
+        <xacro:wheel prefix="right" reflect="-1" />
+
+        <!-- 调用脚轮宏 -->
+        <xacro:caster prefix="front" reflect="1" />
+        <xacro:caster prefix="back" reflect="-1" />
+
+        <!-- 差速驱动插件：订阅 /cmd_vel，发布 /odom 与 odom→base_footprint TF -->
+        <gazebo>
+            <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+                <left_joint>left_wheel_joint</left_joint>
+                <right_joint>right_wheel_joint</right_joint>
+                <wheel_separation>${2*wheel_joint_y}</wheel_separation>
+                <wheel_radius>${wheel_radius}</wheel_radius>
+                <odom_publish_frequency>50</odom_publish_frequency>
+                <topic>/cmd_vel</topic>
+                <odom_topic>/odom</odom_topic>
+                <!-- gz-sim 会把 frame 名限定在模型命名空间下：
+                     odom→mycar/odom、base_footprint→mycar/base_footprint；
+                     launch 中 robot_state_publisher 用 frame_prefix 对齐 -->
+                <odom_frame>odom</odom_frame>
+                <robot_base_frame>base_footprint</robot_base_frame>
+                <max_linear_acceleration>1.8</max_linear_acceleration>
+                <max_angular_acceleration>3.0</max_angular_acceleration>
+                <publish_odom_tf>true</publish_odom_tf>
+            </plugin>
+
+            <!-- 关节状态发布：RViz/robot_state_publisher 需要的 /joint_states -->
+            <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+                <!-- 必须列出所有 continuous 关节，否则脚轮没有关节状态、
+                     robot_state_publisher 不会发布其 TF，RViz 中脚轮 link 不显示 -->
+                <joint_name>left_wheel_joint</joint_name>
+                <joint_name>right_wheel_joint</joint_name>
+                <joint_name>front_caster_joint</joint_name>
+                <joint_name>back_caster_joint</joint_name>
+                <topic>/joint_states</topic>
+            </plugin>
+        </gazebo>
+    </xacro:macro>
+
+</robot>
