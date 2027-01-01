@@ -1,6 +1,8 @@
 #include "nav2_custom_controller/custom_controller.hpp"
 
-#include "nav2_core/exceptions.hpp"
+// ROS 2 Jazzy (Nav2 2.x) 将旧版 nav2_core/exceptions.hpp 按模块拆分，
+// 控制器异常改用 controller_exceptions.hpp（Humble 及更早版本用 exceptions.hpp）
+#include "nav2_core/controller_exceptions.hpp"
 #include "nav2_util/node_utils.hpp"
 
 #include <cmath>
@@ -66,8 +68,9 @@ geometry_msgs::msg::TwistStamped CustomController::computeVelocityCommands(
   nav2_core::GoalChecker *)
 {
   // 1. 检查路径是否为空
+  //    注：Jazzy 中控制器异常为 ControllerException（旧版教材使用 PlannerException）
   if (global_plan_.poses.empty()) {
-    throw nav2_core::PlannerException("收到长度为零的路径");
+    throw nav2_core::ControllerException("收到长度为零的路径");
   }
 
   // 2. 将机器人当前姿态转换到全局计划坐标系中
@@ -76,7 +79,7 @@ geometry_msgs::msg::TwistStamped CustomController::computeVelocityCommands(
   if (!nav2_util::transformPoseInTargetFrame(
       pose, pose_in_globalframe, *tf_, global_plan_.header.frame_id, 0.1))
   {
-    throw nav2_core::PlannerException("无法将机器人姿态转换到全局计划的坐标系");
+    throw nav2_core::ControllerException("无法将机器人姿态转换到全局计划的坐标系");
   }
 
   // 3. 获取最近的目标点和计算角度差

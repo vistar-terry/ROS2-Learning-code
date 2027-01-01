@@ -91,7 +91,8 @@ public:
           case rclcpp_action::ResultCode::CANCELED:
             RCLCPP_WARN(get_logger(), "导航结果: 被取消");
             break;
-          case rclcpp_action::ResultCode::FAILED:
+          // ROS 2 Jazzy 将 ResultCode::FAILED 更名为 ABORTED（对应 GoalStatus::STATUS_ABORTED）
+          case rclcpp_action::ResultCode::ABORTED:
             RCLCPP_ERROR(get_logger(), "导航结果: 失败");
             break;
           default:

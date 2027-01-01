@@ -1,6 +1,7 @@
 #ifndef NAV2_CUSTOM_PLANNER__NAV2_CUSTOM_PLANNER_HPP_
 #define NAV2_CUSTOM_PLANNER__NAV2_CUSTOM_PLANNER_HPP_
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -40,9 +41,11 @@ public:
   void deactivate() override;
 
   // 为给定的起始和目标位姿创建路径的方法
+  // ROS 2 Jazzy (Nav2 2.x) 起新增 cancel_checker 纯虚参数（Humble 无此参数）
   nav_msgs::msg::Path createPlan(
     const geometry_msgs::msg::PoseStamped & start,
-    const geometry_msgs::msg::PoseStamped & goal) override;
+    const geometry_msgs::msg::PoseStamped & goal,
+    std::function<bool()> cancel_checker) override;
 
 private:
   // 坐标变换缓存指针，可用于查询坐标关系

@@ -4,7 +4,9 @@
 #include <memory>
 #include <string>
 
-#include "nav2_core/exceptions.hpp"
+// ROS 2 Jazzy (Nav2 2.x) 将旧版 nav2_core/exceptions.hpp 按模块拆分，
+// 全局规划器异常改用 planner_exceptions.hpp（Humble 及更早版本用 exceptions.hpp）
+#include "nav2_core/planner_exceptions.hpp"
 #include "nav2_custom_planner/nav2_custom_planner.hpp"
 
 namespace nav2_custom_planner
@@ -51,9 +53,11 @@ void CustomPlanner::deactivate()
     "正在停用类型为 CustomPlanner 的插件 %s", name_.c_str());
 }
 
+// 第三个参数 cancel_checker 为 ROS 2 Jazzy (Nav2 2.x) 新增，本示例未使用
 nav_msgs::msg::Path CustomPlanner::createPlan(
   const geometry_msgs::msg::PoseStamped & start,
-  const geometry_msgs::msg::PoseStamped & goal)
+  const geometry_msgs::msg::PoseStamped & goal,
+  std::function<bool()>)
 {
   // 1. 声明并初始化 global_path
   nav_msgs::msg::Path global_path;

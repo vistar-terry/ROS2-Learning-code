@@ -35,7 +35,8 @@
 #include "tf2_ros/transform_listener.h"
 
 #ifdef USE_CV_BRIDGE
-#include "cv_bridge/cv_bridge.h"
+// ROS 2 Jazzy 起 cv_bridge 头文件扩展名由 .h 改为 .hpp（旧版用 cv_bridge/cv_bridge.h）
+#include "cv_bridge/cv_bridge.hpp"
 #include "sensor_msgs/msg/image.hpp"
 #include <opencv2/opencv.hpp>
 #endif
@@ -201,7 +202,8 @@ public:
       case rclcpp_action::ResultCode::CANCELED:
         RCLCPP_WARN(get_logger(), "导航结果: 被取消");
         break;
-      case rclcpp_action::ResultCode::FAILED:
+      // ROS 2 Jazzy 将 ResultCode::FAILED 更名为 ABORTED（对应 GoalStatus::STATUS_ABORTED）
+      case rclcpp_action::ResultCode::ABORTED:
         RCLCPP_ERROR(get_logger(), "导航结果: 失败");
         break;
       default:
@@ -218,6 +220,33 @@ public:
     wait_manager_active("lifecycle_manager_navigation");
     RCLCPP_INFO(get_logger(), "Nav2 已激活");
   }
+
+#ifdef USE_CV_BRIDGE
+  // 记录图像到本地（以位姿命名，保存为 jpg）；main 巡检循环到达目标点后调用，故设为 public
+  void record_image()
+  {
+    if (!latest_image_ || image_save_path_.empty()) {
+      return;
+    }
+    try {
+      // 获取当前位姿用于命名图像文件
+      auto tf = get_current_pose();
+      const auto & translation = tf.transform.translation;
+      double x = translation.x;
+      double y = translation.y;
+
+      // 将图像消息转换为 OpenCV 格式并保存
+      auto cv_image = cv_bridge::toCvShare(latest_image_, "bgr8")->image;
+      char filename[256];
+      snprintf(filename, sizeof(filename), "%s/pose_%.2f_%.2f.jpg",
+        image_save_path_.c_str(), x, y);
+      cv::imwrite(filename, cv_image);
+      RCLCPP_INFO(get_logger(), "图像已保存: %s", filename);
+    } catch (const cv_bridge::Exception & ex) {
+      RCLCPP_WARN(get_logger(), "图像格式转换失败: %s", ex.what());
+    }
+  }
+#endif
 
 private:
   // 等待某个 lifecycle_manager 管理的节点组激活
@@ -271,31 +300,6 @@ private:
   void image_callback(const sensor_msgs::msg::Image::SharedPtr msg)
   {
     latest_image_ = msg;
-  }
-
-  // 记录图像到本地（以位姿命名，保存为 jpg）
-  void record_image()
-  {
-    if (!latest_image_ || image_save_path_.empty()) {
-      return;
-    }
-    try {
-      // 获取当前位姿用于命名图像文件
-      auto tf = get_current_pose();
-      const auto & translation = tf.transform.translation;
-      double x = translation.x;
-      double y = translation.y;
-
-      // 将图像消息转换为 OpenCV 格式并保存
-      auto cv_image = cv_bridge::toCvShare(latest_image_, "bgr8")->image;
-      char filename[256];
-      snprintf(filename, sizeof(filename), "%s/pose_%.2f_%.2f.jpg",
-        image_save_path_.c_str(), x, y);
-      cv::imwrite(filename, cv_image);
-      RCLCPP_INFO(get_logger(), "图像已保存: %s", filename);
-    } catch (const cv_bridge::Exception & ex) {
-      RCLCPP_WARN(get_logger(), "图像格式转换失败: %s", ex.what());
-    }
   }
 #endif
 
